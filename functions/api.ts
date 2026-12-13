@@ -7,7 +7,7 @@ import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } fro
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 // Sitenin açıldığı adresler. KULLANICI yerine GitHub kullanıcı adını yaz, sonra `neon deploy`.
-const ALLOWED_ORIGINS = ['http://localhost:5173', 'https://adem3454.github.io'];
+const ALLOWED_ORIGINS = ['http://localhost:5173', 'https://KULLANICI.github.io'];
 const BUCKET = 'notlarim';
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -33,13 +33,19 @@ const withUrls = (rows: ItemRow[]) => Promise.all(rows.map(async r => ({ ...r, u
 const ownsGroup = async (uid: string, id: string) =>
   (await db.query('select 1 from notlarim_groups where id = $1 and user_id = $2', [id, uid])).rowCount === 1;
 
-const app = new Hono<{ Variables: { uid: string } }>();
+// Adres başında/sonunda fazladan eğik çizgi (//groups) gelirse tek çizgiye indirir.
+const app = new Hono<{ Variables: { uid: string } }>({
+  getPath: req => new URL(req.url).pathname.replace(/\/{2,}/g, '/'),
+});
 
 app.use('*', cors({
   origin: ALLOWED_ORIGINS,
   allowHeaders: ['authorization', 'content-type'],
   allowMethods: ['GET', 'POST', 'OPTIONS'],
 }));
+
+// Giriş gerektirmeyen sağlık kontrolü: fonksiyon adresini tarayıcıda açınca çalıştığını görürsün.
+app.get('/', c => c.text('Notlarim API calisiyor'));
 
 // Her istekte: JWT doğrula. İlk giriş yapan hesap "sahip" olur, diğerleri reddedilir.
 app.use('*', async (c, next) => {
@@ -126,5 +132,8 @@ app.post('/upload', async c => {
     throw e;
   }
 });
+
+// Eşleşmeyen yolda hangi yolu gördüğünü de yazar, hata ayıklamayı kolaylaştırır.
+app.notFound(c => c.text(`404 Not Found: ${new URL(c.req.url).pathname}`, 404));
 
 export default app;

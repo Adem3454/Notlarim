@@ -32,11 +32,18 @@ function Login({ onDone }: { onDone: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr('');
-    const res = mode === 'up'
-      ? await authClient.signUp.email({ name: email.split('@')[0] || 'Kullanıcı', email, password })
-      : await authClient.signIn.email({ email, password });
-    if (res.error) return setErr(res.error.message ?? 'İşlem başarısız');
-    onDone();
+    if (mode === 'up' && password.length < 8) return setErr('Şifre en az 8 karakter olmalı.');
+    try {
+      const res = mode === 'up'
+        ? await authClient.signUp.email({ name: email.split('@')[0] || 'Kullanıcı', email, password })
+        : await authClient.signIn.email({ email, password });
+      if (res.error) return setErr(res.error.message ?? 'İşlem başarısız');
+      const s = await authClient.getSession();
+      if (!s.data?.session) return setErr('İşlem tamamlandı ama oturum oluşmadı. E-posta doğrulaması gerekiyor olabilir.');
+      onDone();
+    } catch (e2) {
+      setErr('Hata: ' + (e2 instanceof Error ? e2.message : String(e2)));
+    }
   };
   return (
     <main className="login">
@@ -46,6 +53,7 @@ function Login({ onDone }: { onDone: () => void }) {
           <input type="email" placeholder="E-posta" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
           <input type="password" placeholder="Şifre" value={password} onChange={e => setPassword(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
         </div>
+        {mode === 'up' && <p className="hint">Şifre en az 8 karakter olmalı.</p>}
         {err && <p className="err">{err}</p>}
         <button className="primary" type="submit">{mode === 'up' ? 'Hesap oluştur' : 'Giriş yap'}</button>
       </form>
@@ -137,7 +145,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
           {adding && (
             <form className="inset" onSubmit={addGroup}>
               <input autoFocus enterKeyHint="done" placeholder={current ? 'Grup adı' : 'Ders adı'} value={newName}
-                onChange={e => setNewName(e.target.value)} onBlur={() => !newName && setAdding(false)} />
+                onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Escape' && setAdding(false)} />
             </form>
           )}
           {groups.length > 0 && (

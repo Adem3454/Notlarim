@@ -3,8 +3,9 @@ import { createAuthClient } from '@neondatabase/neon-js/auth';
 export type Group = { id: string; name: string; parent_id: string | null };
 export type Item = { id: string; title: string; kind: string; path: string; url?: string };
 
-const authUrl = import.meta.env.VITE_NEON_AUTH_URL as string | undefined;
-const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+// Secret'a yapıştırırken kalan boşluk, satır sonu ve sondaki eğik çizgileri temizler.
+const authUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.trim();
+const apiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/+$/, '');
 
 // Ayar eksikse uygulama boş ekran yerine uyarı gösterir.
 export const configured = Boolean(authUrl && apiUrl);
@@ -15,7 +16,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = session.data?.session?.token;
   if (!token) throw new Error('Oturum bulunamadı, tekrar giriş yap.');
   const res = await fetch(apiUrl + path, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error((await res.text()) || res.statusText);
+  if (!res.ok) throw new Error(`${res.status} ${path}: ${(await res.text()) || res.statusText}`);
   return res.json() as Promise<T>;
 }
 
