@@ -15,7 +15,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = await authClient.getSession();
   const token = session.data?.session?.token;
   if (!token) throw new Error('Oturum bulunamadı, tekrar giriş yap.');
-  const res = await fetch(apiUrl + path, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
+  let res: Response;
+  try {
+    res = await fetch(apiUrl + path, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
+  } catch {
+    throw new Error(`API'ye ulaşılamadı. Sayfa: ${location.origin} · API: ${apiUrl}. Adres yanlış olabilir ya da API bu sayfaya izin vermiyor (CORS).`);
+  }
   if (!res.ok) throw new Error(`${res.status} ${path}: ${(await res.text()) || res.statusText}`);
   return res.json() as Promise<T>;
 }

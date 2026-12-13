@@ -6,8 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-// Sitenin açıldığı adresler. KULLANICI yerine GitHub kullanıcı adını yaz, sonra `neon deploy`.
-const ALLOWED_ORIGINS = ['http://localhost:5173', 'https://KULLANICI.github.io'];
+// Sitenin yayında açıldığı adres (kullanıcı adın farklıysa adem3454 yerine onu yaz, sonra `neon deploy`).
+// Bilgisayarındaki geliştirme adresleri (localhost ve 127.0.0.1, her port) ayrıca otomatik izinlidir.
+const ALLOWED_ORIGINS = ['https://adem3454.github.io'];
+const isAllowedOrigin = (origin: string) =>
+  ALLOWED_ORIGINS.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 const BUCKET = 'notlarim';
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -39,7 +42,7 @@ const app = new Hono<{ Variables: { uid: string } }>({
 });
 
 app.use('*', cors({
-  origin: ALLOWED_ORIGINS,
+  origin: origin => (isAllowedOrigin(origin) ? origin : null),
   allowHeaders: ['authorization', 'content-type'],
   allowMethods: ['GET', 'POST', 'OPTIONS'],
 }));
