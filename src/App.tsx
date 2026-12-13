@@ -72,12 +72,13 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
   const [busy, setBusy] = useState(false);
   const [keep, setKeep] = useState(false);
   const [err, setErr] = useState('');
+  const [loadErr, setLoadErr] = useState('');
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const req = useRef(0);
   const current = stack[stack.length - 1] ?? null;
 
-  const go = (s: Group[]) => { setStack(s); setGroups([]); setItems([]); setAdding(false); setErr(''); };
+  const go = (s: Group[]) => { setStack(s); setGroups([]); setItems([]); setAdding(false); setErr(''); setLoadErr(''); };
 
   // req sayacı: hızlı gezinmede eski isteğin cevabı yenisini ezmesin.
   const load = useCallback(async () => {
@@ -86,12 +87,12 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
       const g = await api.groups(current?.id ?? null);
       if (id !== req.current) return;
       setGroups(g.sort(byName));
-      setErr('');
+      setLoadErr('');
       if (!current) { setItems([]); return; }
       const it = await api.items(current.id);
       if (id === req.current) setItems(it);
     } catch (e) {
-      if (id === req.current) setErr(msg(e));
+      if (id === req.current) setLoadErr(msg(e));
     }
   }, [current]);
   useEffect(() => { load(); }, [load]);
@@ -141,7 +142,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
             <button className="icon" onClick={() => setAdding(a => !a)} aria-label={current ? 'Grup ekle' : 'Ders ekle'}>＋</button>
           </header>
           <h1 className="large">{current?.name ?? 'Dersler'}</h1>
-          {err && <p className="err">{err}</p>}
+          {(loadErr || err) && <p className="err">{loadErr || err}</p>}
           {adding && (
             <form className="inset" onSubmit={addGroup}>
               <input autoFocus enterKeyHint="done" placeholder={current ? 'Grup adı' : 'Ders adı'} value={newName}
@@ -165,7 +166,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
               <Grid items={items} />
             </>
           )}
-          {!current && groups.length === 0 && !adding && !err && <p className="hint">İlk dersini eklemek için ＋ dokun.</p>}
+          {!current && groups.length === 0 && !adding && !err && !loadErr && <p className="hint">İlk dersini eklemek için ＋ dokun.</p>}
         </>
       )}
       <nav className="tabbar">

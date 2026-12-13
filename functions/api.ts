@@ -5,6 +5,7 @@ import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { attachDatabasePool } from '@neon/functions';
 
 // Sitenin yayında açıldığı adres (kullanıcı adın farklıysa adem3454 yerine onu yaz, sonra `neon deploy`).
 // Bilgisayarındaki geliştirme adresleri (localhost ve 127.0.0.1, her port) ayrıca otomatik izinlidir.
@@ -18,6 +19,8 @@ type ItemRow = { id: string; title: string; kind: string; path: string };
 
 // DATABASE_URL, AWS_* ve NEON_AUTH_* değişkenlerini Neon çalışma anında kendisi ekler.
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
+// Veritabanı boştayken uyuyup bağlantıyı koparırsa fonksiyonun çökmesini engeller (Neon'un önerdiği yöntem).
+attachDatabasePool(db);
 const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL!));
 const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
 const s3 = new S3Client({
