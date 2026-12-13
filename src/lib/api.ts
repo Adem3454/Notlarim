@@ -1,4 +1,5 @@
 import { createAuthClient } from '@neondatabase/neon-js/auth';
+import { fetchWithRetry } from './retry';
 
 export type Group = { id: string; name: string; parent_id: string | null };
 export type Item = { id: string; title: string; kind: string; path: string; url?: string };
@@ -17,7 +18,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!token) throw new Error('Oturum bulunamadı, tekrar giriş yap.');
   let res: Response;
   try {
-    res = await fetch(apiUrl + path, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
+    res = await fetchWithRetry(apiUrl + path, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
   } catch {
     throw new Error(`API'ye ulaşılamadı. Sayfa: ${location.origin} · API: ${apiUrl}. Adres yanlış olabilir ya da API bu sayfaya izin vermiyor (CORS).`);
   }
