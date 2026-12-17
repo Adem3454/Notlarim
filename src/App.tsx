@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { api, authClient, configured } from './lib/api';
 import type { Group, Item } from './lib/api';
 import { prepareImage } from './lib/compressImage';
+import Shell, { StorageMeter, usePage } from './Shell';
 
 const byName = (a: Group, b: Group) => a.name.localeCompare(b.name, 'tr', { numeric: true });
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -16,7 +17,7 @@ export default function App() {
   useEffect(() => { if (configured) check(); }, [check]);
 
   if (!configured) {
-    return <main className="login"><h1 className="large">Notlarım</h1><p className="err">Ayarlar eksik. .env dosyasını (yayında GitHub secret'larını) kontrol et.</p></main>;
+    return <main className="login"><h1 className="large">Notera</h1><p className="err">Ayarlar eksik. .env dosyasını (yayında GitHub secret'larını) kontrol et.</p></main>;
   }
   if (state === 'loading') return null;
   return state === 'in'
@@ -47,7 +48,7 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <main className="login">
-      <h1 className="large">Notlarım</h1>
+      <h1 className="large">Notera</h1>
       <form onSubmit={submit}>
         <div className="inset">
           <input type="email" placeholder="E-posta" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
@@ -65,7 +66,8 @@ function Login({ onDone }: { onDone: () => void }) {
 }
 
 function Home({ onSignOut }: { onSignOut: () => void }) {
-  const [tab, setTab] = useState<'notes' | 'search'>('notes');
+  const page = usePage();
+  const [query, setQuery] = useState('');
   const [stack, setStack] = useState<Group[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -109,7 +111,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
   };
 
   const upload = useCallback(async (files: File[]) => {
-    if (tab !== 'notes' || !current || !files.length) return;
+    if (page !== 'dersler' || !current || !files.length) return;
     setBusy(true);
     setErr('');
     for (const f of files) {
@@ -123,7 +125,7 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
     }
     setBusy(false);
     load();
-  }, [tab, current, keep, load]);
+  }, [page, current, keep, load]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => upload(Array.from(e.clipboardData?.files ?? []));
@@ -132,12 +134,17 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
   }, [upload]);
 
   return (
-    <div className="app" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); upload(Array.from(e.dataTransfer.files)); }}>
-      {tab === 'search' ? <Search /> : (
+    <Shell page={page} query={query} onQuery={setQuery} onSignOut={onSignOut} onDrop={upload}>
+      {page === 'ana' && <><h1 className="large">Merhaba!</h1><h2>Son Eklenenler</h2><List limit={8} /></>}
+      {page === 'arsiv' && <><h1 className="large">Arşivim</h1><List /></>}
+      {page === 'favoriler' && <><h1 className="large">Favorilerim</h1><List favorite /></>}
+      {page === 'arama' && <Results q={query} />}
+      {page === 'ayarlar' && <><h1 className="large">Ayarlar</h1><StorageMeter page={page} /><button className="primary" onClick={onSignOut}>Çıkış Yap</button></>}
+      {page === 'dersler' && (
         <>
           <header className="nav">
-            <button className="back" onClick={() => (current ? go(stack.slice(0, -1)) : onSignOut())}>
-              {current ? `‹ ${stack[stack.length - 2]?.name ?? 'Dersler'}` : 'Çıkış'}
+            <button className="back" onClick={() => go(stack.slice(0, -1))} hidden={!current}>
+              {current ? `‹ ${stack[stack.length - 2]?.name ?? 'Dersler'}` : ''}
             </button>
             <button className="icon" onClick={() => setAdding(a => !a)} aria-label={current ? 'Grup ekle' : 'Ders ekle'}>＋</button>
           </header>
@@ -169,46 +176,65 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
           {!current && groups.length === 0 && !adding && !err && !loadErr && <p className="hint">İlk dersini eklemek için ＋ dokun.</p>}
         </>
       )}
-      <nav className="tabbar">
-        <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>Notlar</button>
-        <button className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>Ara</button>
-      </nav>
-    </div>
+    </Shell>
   );
 }
 
 function Grid({ items }: { items: Item[] }) {
   return (
     <div className="grid">
-      {items.map(i => (
-        <a key={i.id} href={i.url} target="_blank" rel="noreferrer" className="card">
-          {i.kind === 'image' ? <img src={i.url} loading="lazy" alt={i.title} /> : <div className="doc">{i.kind === 'pdf' ? 'PDF' : 'Dosya'}</div>}
-          <small>{i.title}</small>
-        </a>
-      ))}
+      {items.map(i => {
+        const body = (
+          <>
+            {i.kind === 'image' && i.url ? <img src={i.url} loading="lazy" alt={i.title} />
+              : <div className="doc">{i.kind === 'note' ? i.body : i.kind === 'pdf' ? 'PDF' : 'Dosya'}</div>}
+            <small>{i.title}</small>
+          </>
+        );
+        return i.url
+          ? <a key={i.id} href={i.url} target="_blank" rel="noreferrer" className="card">{body}</a>
+          : <div key={i.id} className="card">{body}</div>;
+      })}
     </div>
   );
 }
 
-function Search() {
-  const [q, setQ] = useState('');
+function List({ favorite, limit }: { favorite?: boolean; limit?: number }) {
+  const [rows, setRows] = useState<Item[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let stale = false;
+    setRows(null); setErr('');
+    api.list(favorite).then(r => !stale && setRows(r.slice(0, limit))).catch(e => !stale && setErr(msg(e)));
+    return () => { stale = true; };
+  }, [favorite, limit]);
+  if (err) return <p className="err">{err}</p>;
+  if (!rows) return <p className="hint">Yükleniyor…</p>;
+  if (!rows.length) return <p className="hint">{favorite ? 'Henüz favori içerik yok.' : 'Henüz içerik yok. Dersler sayfasından ekleyebilirsin.'}</p>;
+  return <Grid items={rows} />;
+}
+
+function Results({ q }: { q: string }) {
   const [rows, setRows] = useState<Item[]>([]);
+  const [err, setErr] = useState('');
   useEffect(() => {
     const term = q.trim();
+    setErr('');
     if (term.length < 2) { setRows([]); return; }
     let stale = false;
     const t = setTimeout(async () => {
       try {
         const r = await api.search(term);
         if (!stale) setRows(r);
-      } catch { if (!stale) setRows([]); }
+      } catch (e) { if (!stale) { setRows([]); setErr(msg(e)); } }
     }, 300);
     return () => { stale = true; clearTimeout(t); };
   }, [q]);
   return (
     <>
-      <h1 className="large">Ara</h1>
-      <div className="inset"><input placeholder="Başlıkta ara" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <h1 className="large">Arama</h1>
+      {err && <p className="err">{err}</p>}
+      {q.trim().length < 2 && <p className="hint">Üstteki alana en az iki harf yaz.</p>}
       <Grid items={rows} />
     </>
   );
