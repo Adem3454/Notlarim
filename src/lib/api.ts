@@ -2,7 +2,7 @@ import { createAuthClient } from '@neondatabase/neon-js/auth';
 import { fetchWithRetry } from './retry';
 
 export type Group = { id: string; name: string; parent_id: string | null };
-export type Item = { id: string; title: string; kind: string; path: string; url?: string };
+export type Item = { id: string; title: string; kind: string; path: string | null; url?: string | null; body?: string | null };
 
 // Secret'a yapıştırırken kalan boşluk, satır sonu ve sondaki eğik çizgileri temizler.
 const authUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.trim();
@@ -33,6 +33,8 @@ export const api = {
   addGroup: (name: string, parentId: string | null) =>
     call<Group>('/groups', { method: 'POST', headers: json, body: JSON.stringify({ name, parentId }) }),
   items: (group: string) => call<Item[]>(`/items?group=${group}`),
+  list: (favorite?: boolean) => call<Item[]>(`/items${favorite ? '?favorite=1' : ''}`),
+  storage: () => call<{ used: number; quota: number }>('/storage'),
   search: (q: string) => call<Item[]>(`/search?q=${encodeURIComponent(q)}`),
   upload: (groupId: string, file: File, title: string) => {
     const form = new FormData();
