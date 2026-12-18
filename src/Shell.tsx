@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DragEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Archive, BookOpen, Cloud, GraduationCap, Home, LogOut, Search, Settings, Star, X } from 'lucide-react';
 import { api, authClient } from './lib/api';
 
@@ -42,10 +42,10 @@ export function StorageMeter({ page }: { page: Page }) {
 
 type Props = {
   page: Page; query: string; onQuery: (q: string) => void; onSignOut: () => void;
-  onDrop: (files: File[]) => void; children: ReactNode;
+  children: ReactNode;
 };
 
-export default function Shell({ page, query, onQuery, onSignOut, onDrop, children }: Props) {
+export default function Shell({ page, query, onQuery, onSignOut, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   useEffect(() => { authClient.getSession().then(r => setName(r.data?.user?.name ?? '')); }, []);
@@ -57,10 +57,9 @@ export default function Shell({ page, query, onQuery, onSignOut, onDrop, childre
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onQuery]);
-  const drop = (e: DragEvent) => { e.preventDefault(); onDrop(Array.from(e.dataTransfer.files)); };
 
   return (
-    <div className="shell" onDragOver={e => e.preventDefault()} onDrop={drop}>
+    <div className="shell">
       <aside>
         <div className="brand"><BookOpen size={30} /><div><b>Notera</b><small>Tüm notların tek yerde</small></div></div>
         <nav>

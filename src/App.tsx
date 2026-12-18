@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, authClient, configured } from './lib/api';
-import type { Group, Item } from './lib/api';
-import { prepareImage } from './lib/compressImage';
+import type { Item } from './lib/api';
+import Courses from './pages/Courses';
 import Shell, { StorageMeter, usePage } from './Shell';
 
-const byName = (a: Group, b: Group) => a.name.localeCompare(b.name, 'tr', { numeric: true });
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
@@ -68,114 +67,14 @@ function Login({ onDone }: { onDone: () => void }) {
 function Home({ onSignOut }: { onSignOut: () => void }) {
   const page = usePage();
   const [query, setQuery] = useState('');
-  const [stack, setStack] = useState<Group[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [keep, setKeep] = useState(false);
-  const [err, setErr] = useState('');
-  const [loadErr, setLoadErr] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
-  const req = useRef(0);
-  const current = stack[stack.length - 1] ?? null;
-
-  const go = (s: Group[]) => { setStack(s); setGroups([]); setItems([]); setAdding(false); setErr(''); setLoadErr(''); };
-
-  // req sayacı: hızlı gezinmede eski isteğin cevabı yenisini ezmesin.
-  const load = useCallback(async () => {
-    const id = ++req.current;
-    try {
-      const g = await api.groups(current?.id ?? null);
-      if (id !== req.current) return;
-      setGroups(g.sort(byName));
-      setLoadErr('');
-      if (!current) { setItems([]); return; }
-      const it = await api.items(current.id);
-      if (id === req.current) setItems(it);
-    } catch (e) {
-      if (id === req.current) setLoadErr(msg(e));
-    }
-  }, [current]);
-  useEffect(() => { load(); }, [load]);
-
-  const addGroup = async (e: FormEvent) => {
-    e.preventDefault();
-    const name = newName.trim();
-    if (name) {
-      try { await api.addGroup(name, current?.id ?? null); } catch (e2) { return setErr(msg(e2)); }
-    }
-    setNewName('');
-    setAdding(false);
-    load();
-  };
-
-  const upload = useCallback(async (files: File[]) => {
-    if (page !== 'dersler' || !current || !files.length) return;
-    setBusy(true);
-    setErr('');
-    for (const f of files) {
-      try {
-        const file = await prepareImage(f, keep);
-        const title = f.name === 'image.png' ? 'Ekran görüntüsü ' + new Date().toLocaleString('tr-TR') : f.name;
-        await api.upload(current.id, file, title);
-      } catch (e) {
-        setErr(`${f.name}: ${msg(e)}`);
-      }
-    }
-    setBusy(false);
-    load();
-  }, [page, current, keep, load]);
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => upload(Array.from(e.clipboardData?.files ?? []));
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [upload]);
-
   return (
-    <Shell page={page} query={query} onQuery={setQuery} onSignOut={onSignOut} onDrop={upload}>
+    <Shell page={page} query={query} onQuery={setQuery} onSignOut={onSignOut}>
       {page === 'ana' && <><h1 className="large">Merhaba!</h1><h2>Son Eklenenler</h2><List limit={8} /></>}
       {page === 'arsiv' && <><h1 className="large">Arşivim</h1><List /></>}
       {page === 'favoriler' && <><h1 className="large">Favorilerim</h1><List favorite /></>}
       {page === 'arama' && <Results q={query} />}
       {page === 'ayarlar' && <><h1 className="large">Ayarlar</h1><StorageMeter page={page} /><button className="primary" onClick={onSignOut}>Çıkış Yap</button></>}
-      {page === 'dersler' && (
-        <>
-          <header className="nav">
-            <button className="back" onClick={() => go(stack.slice(0, -1))} hidden={!current}>
-              {current ? `‹ ${stack[stack.length - 2]?.name ?? 'Dersler'}` : ''}
-            </button>
-            <button className="icon" onClick={() => setAdding(a => !a)} aria-label={current ? 'Grup ekle' : 'Ders ekle'}>＋</button>
-          </header>
-          <h1 className="large">{current?.name ?? 'Dersler'}</h1>
-          {(loadErr || err) && <p className="err">{loadErr || err}</p>}
-          {adding && (
-            <form className="inset" onSubmit={addGroup}>
-              <input autoFocus enterKeyHint="done" placeholder={current ? 'Grup adı' : 'Ders adı'} value={newName}
-                onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Escape' && setAdding(false)} />
-            </form>
-          )}
-          {groups.length > 0 && (
-            <ul className="inset">
-              {groups.map(g => (
-                <li key={g.id}><button className="row" onClick={() => go([...stack, g])}>{g.name}<span>›</span></button></li>
-              ))}
-            </ul>
-          )}
-          {current && (
-            <>
-              <label className="drop">
-                {busy ? 'Yükleniyor…' : 'Dosya seç, sürükle veya Ctrl+V ile yapıştır'}
-                <input type="file" multiple hidden onChange={e => { upload(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
-              </label>
-              <label className="keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Orijinal kalitede yükle</label>
-              <Grid items={items} />
-            </>
-          )}
-          {!current && groups.length === 0 && !adding && !err && !loadErr && <p className="hint">İlk dersini eklemek için ＋ dokun.</p>}
-        </>
-      )}
+      {page === 'dersler' && <Courses />}
     </Shell>
   );
 }

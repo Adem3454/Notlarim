@@ -34,3 +34,25 @@ main{overflow-y:auto;padding:4px 20px 32px;border-top:1px solid var(--line)}
 aside{grid-row:3;padding:4px}.brand,.foot{display:none}
 aside nav{flex-direction:row;justify-content:space-between}aside nav a{flex-direction:column;gap:2px;padding:6px 2px;font-size:10px;flex:1}
 main{padding:4px 12px 24px}}
+main:has(.cols){padding:0;overflow:hidden}
+.cols{display:grid;grid-template-columns:240px 1fr 340px;height:100%}
+.cols>section{min-height:0;overflow-y:auto;padding:16px;border-right:1px solid var(--line)}
+.cols h2{display:flex;align-items:center;gap:8px;margin:0 0 12px}.cols h2 small,.muted{font-weight:400;color:var(--muted);font-size:12px}.cols h2 .icon{margin-left:auto}
+.c-list{background:var(--card)}.c-list>button{display:flex;gap:10px;align-items:center;width:100%;padding:9px 10px;border-radius:10px;text-align:left}
+.c-list>button small{display:block;color:var(--muted);font-size:11px}.c-list>button.on{background:var(--soft)}.c-list input,.find{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button{padding:5px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}.chips input{padding:4px 10px;border:1px solid var(--line);border-radius:99px}
+.meta{display:flex;align-items:center;gap:2px;margin-top:6px}.meta small{flex:1;margin:0}.meta button{color:var(--muted);padding:2px}.meta .fav{color:#e8a317}
+.c-chat{display:flex;flex-direction:column;background:var(--card);border-right:0!important}
+.c-chat header{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.c-chat header small{color:var(--muted);flex:1}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:12px 0}
+.bubble{align-self:flex-end;max-width:85%;background:var(--soft);border-radius:12px 12px 2px 12px;padding:8px 10px}.bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble img{display:block;max-width:100%;border-radius:8px;margin-bottom:4px}.bubble small{display:flex;gap:4px;align-items:center;justify-content:flex-end;color:var(--muted);font-size:11px}
+.bubble small button{color:var(--accent);margin-left:6px}.bubble.failed{background:#fde8ec}.bubble.sending{opacity:.65}
+.file{display:flex;gap:8px;align-items:center;padding:6px;background:var(--card);border-radius:8px}.file small{display:block;text-align:left}
+.compose{display:flex;gap:8px;align-items:flex-end}.compose label{padding:8px;color:var(--muted);cursor:pointer}
+.compose textarea{flex:1;resize:none;max-height:120px;padding:9px 12px;border:1px solid var(--line);border-radius:18px;outline:0}
+.send{background:var(--accent);color:#fff;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}.send:disabled{opacity:.4}
+.c-chat .keep{font-size:11px;margin:6px 0 0}
+.toast{position:fixed;right:20px;bottom:20px;max-width:360px;padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;box-shadow:0 8px 24px #0003}.toast.bad{background:#c62f45}
+@media(max-width:900px){main:has(.cols){overflow-y:auto}.cols{grid-template-columns:1fr;height:auto}.c-chat{min-height:70dvh}}
