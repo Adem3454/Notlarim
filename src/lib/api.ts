@@ -3,7 +3,7 @@ import { fetchWithRetry } from './retry';
 
 export type Group = { id: string; name: string; parent_id: string | null; item_count?: number };
 export type Item = { id: string; title: string; kind: string; path: string | null; url?: string | null; body?: string | null;
-  is_favorite?: boolean; source?: string; archived?: boolean; created_at?: string; size_bytes?: number | null; ocr_status?: string };
+  group_id?: string; mime_type?: string | null; is_favorite?: boolean; source?: string; archived?: boolean; created_at?: string; size_bytes?: number | null; ocr_status?: string };
 
 // Secret'a yapıştırırken kalan boşluk, satır sonu ve sondaki eğik çizgileri temizler.
 const authUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.trim();
@@ -39,6 +39,8 @@ export const api = {
   patch: (id: string, b: { isFavorite?: boolean; archived?: boolean }) =>
     call<Item>(`/items/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify(b) }),
   remove: (id: string) => call<{ ok: true }>(`/items/${id}`, { method: 'DELETE' }),
+  query: (o: { group?: string; favorite?: boolean; sort?: 'old' }) =>
+    call<Item[]>('/items?' + new URLSearchParams({ ...(o.group && { group: o.group }), ...(o.favorite && { favorite: '1' }), ...(o.sort && { sort: o.sort }) })),
   list: (favorite?: boolean) => call<Item[]>(`/items${favorite ? '?favorite=1' : ''}`),
   storage: () => call<{ used: number; quota: number }>('/storage'),
   search: (q: string) => call<Item[]>(`/search?q=${encodeURIComponent(q)}`),

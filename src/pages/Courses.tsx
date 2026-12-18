@@ -4,6 +4,7 @@ import { AlertCircle, Check, FileText, GraduationCap, Paperclip, Plus, Search, S
 import { api } from '../lib/api';
 import type { Group, Item } from '../lib/api';
 import { prepareImage } from '../lib/compressImage';
+import { Detail } from './Library';
 
 type Out = { key: string; text?: string; file?: File; status: 'sending' | 'failed'; error?: string };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -27,6 +28,7 @@ export default function Courses() {
   const [find, setFind] = useState<string | null>(null);
   const [toast, setToast] = useState<{ t: string; err?: boolean } | null>(null);
   const [loadErr, setLoadErr] = useState('');
+  const [view, setView] = useState<Item | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const target = topic ?? course;
@@ -132,9 +134,9 @@ export default function Courses() {
           <div className="grid">
             {shown.map(i => (
               <div key={i.id} className="card">
-                <a href={i.url ?? undefined} target="_blank" rel="noreferrer">
+                <button className="thumb" onClick={() => setView(i)}>
                   {i.kind === 'image' && i.url ? <img src={i.url} loading="lazy" alt={i.title} /> : <div className="doc">{i.kind === 'note' ? i.body : i.kind === 'pdf' ? 'PDF' : 'Dosya'}</div>}
-                </a>
+                </button>
                 <div className="meta"><small>{i.title}</small>
                   <button aria-label="Favori" className={i.is_favorite ? 'fav' : ''} onClick={() => star(i)}><Star size={15} fill={i.is_favorite ? 'currentColor' : 'none'} /></button>
                   <button aria-label="Sil" onClick={() => del(i)}><Trash2 size={15} /></button></div>
@@ -177,6 +179,7 @@ export default function Courses() {
         </form>
         <label className="keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Görselleri orijinal kalitede yükle</label>
       </section>
+      {view && <Detail item={view} onClose={() => setView(null)} onChanged={() => { setView(null); reload(); }} />}
       {toast && <div role="status" className={'toast' + (toast.err ? ' bad' : '')}>{toast.t}</div>}
     </div>
   );

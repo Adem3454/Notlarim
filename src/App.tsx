@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { api, authClient, configured } from './lib/api';
 import type { Item } from './lib/api';
 import Courses from './pages/Courses';
+import Library from './pages/Library';
 import Shell, { StorageMeter, usePage } from './Shell';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -70,8 +71,8 @@ function Home({ onSignOut }: { onSignOut: () => void }) {
   return (
     <Shell page={page} query={query} onQuery={setQuery} onSignOut={onSignOut}>
       {page === 'ana' && <><h1 className="large">Merhaba!</h1><h2>Son Eklenenler</h2><List limit={8} /></>}
-      {page === 'arsiv' && <><h1 className="large">Arşivim</h1><List /></>}
-      {page === 'favoriler' && <><h1 className="large">Favorilerim</h1><List favorite /></>}
+      {page === 'arsiv' && <><Library key="a" title="Arşivim" /></>}
+      {page === 'favoriler' && <><Library key="f" title="Favorilerim" favorite /></>}
       {page === 'arama' && <Results q={query} />}
       {page === 'ayarlar' && <><h1 className="large">Ayarlar</h1><StorageMeter page={page} /><button className="primary" onClick={onSignOut}>Çıkış Yap</button></>}
       {page === 'dersler' && <Courses />}
