@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownUp, ExternalLink, Star, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import Note from '../components/Note';
 import type { Group, Item } from '../lib/api';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -12,6 +13,7 @@ const label: Record<string, string> = { note: 'Not', pdf: 'PDF', image: 'Görsel
 
 export function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void; onChanged: () => void }) {
   const [fav, setFav] = useState(!!item.is_favorite);
+  const [ocrNote, setOcrNote] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -31,13 +33,17 @@ export function Detail({ item, onClose, onChanged }: { item: Item; onClose: () =
         <header><h2>{item.title}</h2><button aria-label="Kapat" onClick={onClose}><X size={18} /></button></header>
         <div className="preview">
           {item.kind === 'image' && item.url ? <img src={item.url} alt={item.title} />
-            : item.kind === 'note' ? <p>{item.body}</p> : <div className="doc">{label[kindOf(item)]}</div>}
+            : item.kind === 'audio' && item.url ? <audio controls src={item.url} /> : item.kind === 'note' ? <Note text={item.body ?? ''} /> : <div className="doc">{label[kindOf(item)]}</div>}
         </div>
         <p className="muted">{label[kindOf(item)]} · {when(item.created_at)}{item.size_bytes ? ` · ${Math.ceil(item.size_bytes / 1024)} KB` : ''}
           {item.kind === 'image' && item.ocr_status && ocr[item.ocr_status] ? ` · ${ocr[item.ocr_status]}` : ''}</p>
         {err && <p className="err">{err}</p>}
+        {ocrNote && <p className="hint">{ocrNote}</p>}
+        {item.ocr_status === 'failed' && <p className="err">Metin okunamadı{item.ocr_error ? ': ' + item.ocr_error : ''}</p>}
         <footer>
           <button onClick={star}><Star size={16} fill={fav ? 'currentColor' : 'none'} /> {fav ? 'Favoriden çıkar' : 'Favoriye ekle'}</button>
+          {item.kind === 'image' && (item.ocr_status === 'failed' || item.ocr_status === 'pending') && (
+            <button onClick={async () => { try { await api.ocrRetry(item.id); setOcrNote('Okuma başlatıldı; birkaç dakika sonra tekrar bak.'); } catch (e) { setErr(msg(e)); } }}>Metni yeniden oku</button>)}
           {item.url && <a href={item.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Aç</a>}
           <button className="danger" onClick={del}><Trash2 size={16} /> Sil</button>
         </footer>

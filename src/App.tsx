@@ -3,23 +3,50 @@ import type { FormEvent } from 'react';
 import { api, authClient, configured } from './lib/api';
 import type { Item } from './lib/api';
 import Courses from './pages/Courses';
+import { outbox } from './lib/outbox';
 import Library from './pages/Library';
-import Shell, { StorageMeter, usePage } from './Shell';
+import Search from './pages/Search';
+import HomePage from './pages/HomePage';
+import SettingsPage, { applyTheme } from './pages/Settings';
+import Shell, { usePage } from './Shell';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
-  const [state, setState] = useState<'loading' | 'out' | 'in'>('loading');
+  const [state, setState] = useState<'loading' | 'out' | 'in' | 'offline'>('loading');
+  const [waiting, setWaiting] = useState(0);
   const check = useCallback(async () => {
-    const r = await authClient.getSession();
-    setState(r.data?.session ? 'in' : 'out');
+    try {
+      const r = await authClient.getSession();
+      setState(r.data?.session ? 'in' : 'out');
+    } catch {
+      // Ağ yoksa oturum doğrulanamaz: boş sayfa yerine açıklama göster.
+      setState('offline');
+      outbox.all().then(l => setWaiting(l.length));
+    }
   }, []);
   useEffect(() => { if (configured) check(); }, [check]);
+  useEffect(() => {
+    if (state !== 'offline') return;
+    const on = () => { setState('loading'); check(); };
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
+  }, [state, check]);
 
   if (!configured) {
     return <main className="login"><h1 className="large">Notera</h1><p className="err">Ayarlar eksik. .env dosyasını (yayında GitHub secret'larını) kontrol et.</p></main>;
   }
   if (state === 'loading') return null;
+  if (state === 'offline') {
+    return (
+      <main className="login">
+        <h1 className="large">Notera</h1>
+        <p>Sunucuya ulaşılamıyor. İnternet bağlantını kontrol et.</p>
+        {waiting > 0 && <p className="hint">Bu cihazda gönderilmeyi bekleyen {waiting} öğe var; bağlantı gelip uygulama açılınca gönderilecek.</p>}
+        <button className="primary" onClick={() => { setState('loading'); check(); }}>Tekrar dene</button>
+      </main>
+    );
+  }
   return state === 'in'
     ? <Home onSignOut={async () => { await authClient.signOut(); setState('out'); }} />
     : <Login onDone={check} />;
@@ -68,13 +95,14 @@ function Login({ onDone }: { onDone: () => void }) {
 function Home({ onSignOut }: { onSignOut: () => void }) {
   const page = usePage();
   const [query, setQuery] = useState('');
+  useEffect(() => { api.settings().then(r => applyTheme(r.theme)).catch(() => {}); }, []);
   return (
     <Shell page={page} query={query} onQuery={setQuery} onSignOut={onSignOut}>
-      {page === 'ana' && <><h1 className="large">Merhaba!</h1><h2>Son Eklenenler</h2><List limit={8} /></>}
+      {page === 'ana' && <HomePage />}
       {page === 'arsiv' && <><Library key="a" title="Arşivim" /></>}
       {page === 'favoriler' && <><Library key="f" title="Favorilerim" favorite /></>}
-      {page === 'arama' && <Results q={query} />}
-      {page === 'ayarlar' && <><h1 className="large">Ayarlar</h1><StorageMeter page={page} /><button className="primary" onClick={onSignOut}>Çıkış Yap</button></>}
+      {page === 'arama' && <Search q={query} onPick={setQuery} />}
+      {page === 'ayarlar' && <SettingsPage onSignOut={onSignOut} />}
       {page === 'dersler' && <Courses />}
     </Shell>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Archive, BookOpen, Cloud, GraduationCap, Home, LogOut, Search, Settings, Star, X } from 'lucide-react';
 import { api, authClient } from './lib/api';
+import Palette from './Palette';
 
 export const PAGES = [
   { id: 'ana', label: 'Ana Sayfa', icon: Home },
@@ -47,11 +48,12 @@ type Props = {
 
 export default function Shell({ page, query, onQuery, onSignOut, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const [palette, setPalette] = useState(false);
   const [name, setName] = useState('');
   useEffect(() => { authClient.getSession().then(r => setName(r.data?.user?.name ?? '')); }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.current?.focus(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => !p); }
       if (e.key === 'Escape' && document.activeElement === input.current) { onQuery(''); input.current?.blur(); }
     };
     window.addEventListener('keydown', key);
@@ -77,11 +79,12 @@ export default function Shell({ page, query, onQuery, onSignOut, children }: Pro
       </aside>
       <header className="top">
         <Search size={16} />
-        <input ref={input} value={query} placeholder="Notlarda, dosyalarda veya derslerde ara..." aria-label="Ara"
+        <input ref={input} value={query} placeholder="Notlarda, dosyalarda veya derslerde ara…  (Ctrl K: hızlı arama)" aria-label="Ara"
           onChange={e => { onQuery(e.target.value); go('arama'); }} />
         {query && <button aria-label="Aramayı temizle" onClick={() => onQuery('')}><X size={16} /></button>}
       </header>
       <main>{children}</main>
+      {palette && <Palette onClose={() => setPalette(false)} />}
     </div>
   );
 }
